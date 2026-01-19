@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>代行依頼フォーム - 依頼用</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #6366f1; --primary-dark: #4f46e5; --bg: #fafafa; --surface: #ffffff; --text: #18181b; --text-light: #71717a; --border: #e4e4e7; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--text); padding: 1rem; line-height: 1.6; }
+        .app { max-width: 1200px; margin: 0 auto; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 2rem; border-radius: 20px; margin-bottom: 1.5rem; text-align: center; }
+        .card { background: var(--surface); padding: 1.5rem; border-radius: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 1.5rem; border: 1px solid var(--border); }
+        .form-group { margin-bottom: 1.25rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 600; }
+        .input-field { width: 100%; padding: 0.8rem; border: 1.5px solid var(--border); border-radius: 12px; font-size: 1rem; }
+        .btn { padding: 0.8rem 1.5rem; border-radius: 12px; border: none; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 1rem; }
+        .btn-primary { background: var(--primary); color: white; width: 100%; margin-top: 1rem; }
+        .btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-secondary { background: #f4f4f5; color: var(--text); margin-bottom: 1rem; }
+        .item-card { padding: 1.25rem; border: 2px solid var(--border); border-radius: 16px; margin-bottom: 1rem; cursor: pointer; }
+        .item-card:hover { border-color: var(--primary); background: #f0f4ff; }
+        .calendar-scroll { overflow-x: auto; margin: 1rem 0; padding-bottom: 0.5rem; }
+        .calendar-grid { display: flex; gap: 8px; min-width: 900px; }
+        .day-column { flex: 1; border: 1px solid var(--border); border-radius: 12px; padding: 0.5rem; background: #fff; text-align: center; min-width: 135px; }
+        .day-title { font-weight: bold; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); margin-bottom: 0.5rem; font-size: 0.9rem; }
+        .time-btn { width: 100%; margin-top: 6px; padding: 10px 5px; border: 1px solid var(--border); border-radius: 8px; background: white; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+        .time-btn:hover:not(:disabled) { border-color: var(--primary); background: #eef2ff; }
+        .time-btn.selected { background: var(--primary) !important; color: white !important; border-color: var(--primary); font-weight: bold; }
+        .loading-text { font-size: 0.7rem; color: var(--primary); margin-top: 5px; }
+    </style>
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getDatabase, ref, set, push, onValue } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDYJl2Pz6PGkpFh1raMFTWsItOJ6CAMYPo",
+            authDomain: "booking-system-2edbd.firebaseapp.com",
+            databaseURL: "https://booking-system-2edbd-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "booking-system-2edbd",
+            storageBucket: "booking-system-2edbd.firebasestorage.app",
+            messagingSenderId: "189201164990",
+            appId: "1:189201164990:web:99a36e48a3fe1f2a8b4cef"
+        };
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+        window.firebaseDB = { database, ref, set, push, onValue };
+    </script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        // 指定された最新のGAS URL
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbzxNEBCUbdOY9DxyRrvUI5rCwD61c37gKdqoXK252ugoAyCQYPZZ98j_PQwmpITS32NMw/exec";
+
+        function App() {
+            const [businessTypes, setBusinessTypes] = useState([]);
+            const [slots, setSlots] = useState([]);
+            const [isLoading, setIsLoading] = useState(true);
+
+            useEffect(() => {
+                const checkFirebase = setInterval(() => {
+                    if (window.firebaseDB) {
+                        clearInterval(checkFirebase);
+                        const { database, ref, onValue } = window.firebaseDB;
+                        onValue(ref(database, 'businessTypes'), (s) => setBusinessTypes(Object.values(s.val() || {})));
+                        onValue(ref(database, 'slots'), (s) => setSlots(Object.values(s.val() || {})));
+                        setIsLoading(false);
+                    }
+                }, 200);
+            }, []);
+
+            if (isLoading) return <div style={{textAlign:'center', padding:'5rem'}}>読み込み中...</div>;
+
+            return (
+                <div className="app">
+                    <div className="header">
+                        <h1>📋 代行依頼予約フォーム</h1>
+                    </div>
+                    <BookingFlow businessTypes={businessTypes} slots={slots} />
+                </div>
+            );
+        }
+
+        function BookingFlow({ businessTypes, slots }) {
+            const [step, setStep] = useState(1);
+            const [selectedType, setSelectedType] = useState(null);
+            const [formData, setFormData] = useState({});
+            const [bookingInfo, setBookingInfo] = useState({ date: '', time: '', staffName: '' });
+            const [busyData, setBusyData] = useState({});
+            const [isCheckingCalendar, setIsCheckingCalendar] = useState(false);
+            const [isFinished, setIsFinished] = useState(false);
+            const [isSubmitting, setIsSubmitting] = useState(false);
+
+            const fetchBusySlots = async (dateStr) => {
+                if (busyData[dateStr]) return;
+                setIsCheckingCalendar(true);
+                try {
+                    const res = await fetch(`${GAS_URL}?date=${dateStr}`);
+                    const json = await res.json();
+                    setBusyData(prev => ({ ...prev, [dateStr]: Array.isArray(json) ? json : [] }));
+                } catch (e) {
+                    console.error("Calendar Check Error:", e);
+                } finally {
+                    setIsCheckingCalendar(false);
+                }
+            };
+
+            const handleComplete = async () => {
+                setIsSubmitting(true);
+                const finalData = { 
+                    typeName: selectedType.name, 
+                    ...bookingInfo, 
+                    customerData: formData 
+                };
+
+                try {
+                    // 1. Firebaseへ保存
+                    const { database, ref, push, set } = window.firebaseDB;
+                    const newRef = push(ref(database, 'bookings'));
+                    await set(newRef, { ...finalData, id: newRef.key, createdAt: new Date().toISOString() });
+
+                    // 2. GAS（Googleカレンダー）へ送信
+                    await fetch(GAS_URL, {
+                        method: "POST",
+                        mode: "no-cors",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(finalData)
+                    });
+
+                    setIsFinished(true);
+                } catch (e) {
+                    alert("予約の送信中にエラーが発生しました。");
+                } finally {
+                    setIsSubmitting(false);
+                }
+            };
+
+            if (isFinished) return (
+                <div className="card" style={{textAlign:'center', padding: '3rem'}}>
+                    <h2 style={{color: 'var(--primary)'}}>送信が完了しました</h2>
+                    <p>ご依頼ありがとうございます。カレンダーをご確認ください。</p>
+                    <button className="btn btn-primary" onClick={() => window.location.reload()}>トップへ戻る</button>
+                </div>
+            );
+
+            if (step === 1) return (
+                <div className="card">
+                    <h2 style={{marginBottom: '1rem'}}>1. ご依頼内容を選択</h2>
+                    {businessTypes.map(t => (
+                        <div key={t.id} className="item-card" onClick={() => { setSelectedType(t); setStep(2); }}>
+                            <h3>{t.name}</h3>
+                            <p style={{color: 'var(--text-light)'}}>{t.description}</p>
+                        </div>
+                    ))}
+                </div>
+            );
+
+            if (step === 2) return (
+                <div className="card">
+                    <button className="btn btn-secondary" onClick={() => setStep(1)}>← 戻る</button>
+                    <h2>2. 詳細情報を入力</h2>
+                    <form onSubmit={(e) => { e.preventDefault(); setStep(3); }} style={{marginTop: '1rem'}}>
+                        {selectedType.fields && selectedType.fields.map(f => (
+                            <div key={f.id} className="form-group">
+                                <label>{f.label}{f.required && ' *'}</label>
+                                {f.type === 'text' || f.type === 'email' || f.type === 'tel' ? (
+                                    <input className="input-field" type={f.type} required={f.required} onChange={(e) => setFormData({...formData, [f.label]: e.target.value})} />
+                                ) : f.type === 'textarea' ? (
+                                    <textarea className="input-field" required={f.required} onChange={(e) => setFormData({...formData, [f.label]: e.target.value})} />
+                                ) : f.type === 'select' ? (
+                                    <select className="input-field" required={f.required} onChange={(e) => setFormData({...formData, [f.label]: e.target.value})}>
+                                        <option value="">選択してください</option>
+                                        {f.options.map(o => <option key={o} value={o}>{o}</option>)}
+                                    </select>
+                                ) : f.type === 'radio' ? (
+                                    <div className="option-group">
+                                        {f.options.map(o => (
+                                            <label key={o} className="option-item">
+                                                <input type="radio" name={f.id} required={f.required} onChange={() => setFormData({...formData, [f.label]: o})} /> {o}
+                                            </label>
+                                        ))}
+                                    </div>
+                                ) : f.type === 'checkboxes' ? (
+                                    <div className="option-group">
+                                        {f.options.map(o => (
+                                            <label key={o} className="option-item">
+                                                <input type="checkbox" onChange={(e) => {
+                                                    const current = formData[f.label] || [];
+                                                    const next = e.target.checked ? [...current, o] : current.filter(x => x !== o);
+                                                    setFormData({...formData, [f.label]: next});
+                                                }} /> {o}
+                                            </label>
+                                        ))}
+                                    </div>
+                                ) : null}
+                            </div>
+                        ))}
+                        <button type="submit" className="btn btn-primary">次へ進む (日時選択)</button>
+                    </form>
+                </div>
+            );
+
+            if (step === 3) {
+                const dayLabels = ['日','月','火','水','木','金','土'];
+                const getDisplayDays = () => {
+                    const res = [];
+                    for(let i=0; i<7; i++) {
+                        const d = new Date(); d.setDate(d.getDate() + i);
+                        res.push(d);
+                    }
+                    return res;
+                };
+
+                return (
+                    <div className="card">
+                        <button className="btn btn-secondary" onClick={() => setStep(2)}>← 戻る</button>
+                        <h2>3. ご希望の日時を選択</h2>
+                        <div className="calendar-scroll">
+                            <div className="calendar-grid">
+                                {getDisplayDays().map(date => {
+                                    const dStr = date.toISOString().split('T')[0];
+                                    const dayName = dayLabels[date.getDay()];
+                                    const activeSlots = slots.filter(s => 
+                                        s.businessTypeId === selectedType.id && 
+                                        s.daysOfWeek.includes(dayName)
+                                    );
+
+                                    return (
+                                        <div key={dStr} className="day-column" onClick={() => fetchBusySlots(dStr)}>
+                                            <div className="day-title">{date.getMonth()+1}/{date.getDate()} ({dayName})</div>
+                                            {isCheckingCalendar && !busyData[dStr] && <div className="loading-text">確認中...</div>}
+                                            {activeSlots.length === 0 ? <p style={{fontSize: '0.7rem', color: '#ccc', marginTop: '1rem'}}>受付なし</p> : 
+                                                activeSlots.map(s => {
+                                                    const times = [];
+                                                    let [h, m] = s.startTime.split(':').map(Number);
+                                                    let [eh, em] = s.endTime.split(':').map(Number);
+                                                    
+                                                    const now = new Date();
+                                                    const oneHourLater = new Date(now.getTime() + (60 * 60 * 1000));
+
+                                                    while(h < eh || (h === eh && m < em)) {
+                                                        const tStr = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+                                                        const slotTime = new Date(date);
+                                                        slotTime.setHours(h, m, 0, 0);
+                                                        
+                                                        if (slotTime > oneHourLater) {
+                                                            const isBusy = busyData[dStr] && busyData[dStr].some(busy => busy === tStr);
+                                                            if (!isBusy) times.push(tStr);
+                                                        }
+                                                        m += 30; if(m >= 60) { h++; m = 0; }
+                                                    }
+
+                                                    return times.map(t => (
+                                                        <button 
+                                                            key={t}
+                                                            className={`time-btn ${bookingInfo.date === dStr && bookingInfo.time === t ? 'selected' : ''}`}
+                                                            onClick={() => setBookingInfo({ date: dStr, time: t, staffName: s.staffName })}
+                                                        >
+                                                            {t}
+                                                        </button>
+                                                    ));
+                                                })
+                                            }
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                        <button 
+                            className="btn btn-primary" 
+                            disabled={!bookingInfo.time || isSubmitting} 
+                            onClick={handleComplete}
+                        >
+                            {isSubmitting ? "送信中..." : "この内容で依頼を確定する"}
+                        </button>
+                    </div>
+                );
+            }
+        }
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
